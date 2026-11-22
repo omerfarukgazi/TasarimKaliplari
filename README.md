@@ -1,0 +1,121 @@
+# Esnek E-Ticaret Sipariş, Ödeme ve Bildirim Altyapısı Simülasyonu
+
+**Tasarım Kalıpları — İlk Geliştirme Teslimi**
+Ömer Faruk Gazi · 20222013222
+
+## Bu teslimde ne var?
+
+Öneri dokümanındaki dört kalıptan ilk ikisi tamamlandı:
+
+| Kalıp | Kategori | Durum |
+|---|---|---|
+| Factory Method | Yaratımsal | ✅ Tamamlandı |
+| Decorator | Yapısal | ✅ Tamamlandı |
+| Adapter | Yapısal | ⏳ Sonraki aşama |
+| Observer | Davranışsal | ⏳ Sonraki aşama |
+
+Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile yazıldı.
+
+## Kurulum
+
+1. Python 3.10 veya üstü kurulu olmalıdır (`python --version` ile kontrol edilebilir).
+2. Harici kütüphane yoktur; `pip install` gerekmez.
+3. Proje klasörüne girilir:
+
+```bash
+cd TasarimKaliplari_OmerFarukGazi
+python main.py
+```
+
+## Testler
+
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (34 test).
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+| Test dosyası | Neyi test ediyor? |
+|---|---|
+| `tests/test_factory_method.py` | Her fabrikanın doğru siparişi üretmesi, fiyat kuralları, doğrulama, ön sipariş |
+| `tests/test_decorator.py` | Ek hizmet ücretleri, üst üste sarmalama, sıra etkisi, kargosuz siparişe hizmet eklenememesi |
+
+## 1. Factory Method — sipariş türlerinin üretilmesi
+
+**Problem:** Fiziksel, dijital ve abonelik siparişlerinin fiyatlandırması farklı.
+Hepsini tek bir fonksiyonda `if/elif` ile üretmek, her yeni sipariş türünde bu
+fonksiyonu değiştirmeyi gerektirir.
+
+| Rol | Sınıf |
+|---|---|
+| Product | `Order` |
+| ConcreteProduct | `PhysicalOrder`, `DigitalOrder`, `SubscriptionOrder`, `PreOrder` |
+| Creator | `OrderFactory` |
+| ConcreteCreator | `PhysicalOrderFactory`, `DigitalOrderFactory`, `SubscriptionOrderFactory`, `PreOrderFactory` |
+
+`place_order()` her tür için aynı olan akıştır (doğrula → numara ver → üret).
+Hangi siparişin üretileceğine `_create_order()` metodunu ezen alt sınıf karar verir.
+
+| Sipariş türü | Fiyat kuralı |
+|---|---|
+| Fiziksel | 500 TL altı 49,90 TL kargo, üstü ücretsiz |
+| Dijital | Kargo yok, her adet için lisans anahtarı |
+| Abonelik | Aylık ücret × ay; 12 ay ve üzeri %15 indirim |
+| Ön sipariş | Kargo ücretsiz; %10 kapora şimdi, kalanı kargoda |
+
+**Genişletilebilirlik örneği:** Ön sipariş türü, ilk üç tür bittikten sonra eklendi.
+Bunun için yalnızca iki yeni dosya yazıldı (`orders/pre_order.py`,
+`factories/pre_order_factory.py`); `OrderFactory`'ye ve mevcut sipariş sınıflarına
+dokunulmadı. Paketlerin `__init__.py` dosyalarına sadece dışa aktarım satırı eklendi.
+
+![Factory Method](docs/uml/1_factory_method.png)
+
+## 2. Decorator — siparişe ek hizmet eklenmesi
+
+**Problem:** Hediye paketi, kargo sigortası ve ekspres teslimat isteğe bağlı ve
+birlikte seçilebiliyor. Her kombinasyon için ayrı sınıf yazmak sınıf sayısını
+patlatır; siparişe `hediye_var`, `sigorta_var` gibi alanlar eklemek ise her yeni
+hizmette sipariş sınıfını değiştirmeyi gerektirir.
+
+| Rol | Sınıf |
+|---|---|
+| Component | `OrderComponent` |
+| ConcreteComponent | `PhysicalOrder`, `DigitalOrder`, `SubscriptionOrder`, `PreOrder` |
+| Decorator | `OrderDecorator` |
+| ConcreteDecorator | `GiftWrapDecorator`, `InsuranceDecorator`, `ExpressDeliveryDecorator` |
+
+```python
+order = ExpressDeliveryDecorator(InsuranceDecorator(GiftWrapDecorator(order)))
+```
+
+| Hizmet | Ücret |
+|---|---|
+| Hediye paketi | 29,90 TL |
+| Kargo sigortası | Tutarın %2'si, en az 15 TL |
+| Ekspres teslimat | 99,90 TL |
+
+Kargoya bağlı bu hizmetler dijital ve abonelik siparişlerine eklenemez; fiziksel ve ön siparişe eklenebilir.
+
+![Decorator](docs/uml/2_decorator.png)
+
+## Tasarım Kararları
+
+- **Para tamsayı kuruş olarak tutuluyor (`Money`).** `float` ile `0.1 + 0.2` tam olarak `0.3` etmiyor.
+- **Sipariş durumu `OrderComponent`'ta değil.** Observer aşamasında ayrı bir sınıfta
+  tutulacak; aksi halde her dekoratör durum metotlarını da iletmek zorunda kalırdı.
+- **Sigortada sıra önemli.** Prim sarmaladığı tutarın yüzdesi olduğu için
+  `Insurance(GiftWrap(x))` hediye paketini de sigortalar, `GiftWrap(Insurance(x))` sigortalamaz.
+- **Öneri dokümanıyla fark:** Öneride ConcreteComponent rolü `BaseOrder` olarak geçiyordu.
+  Ortak taban sınıf aynı zamanda Factory Method'un Product'ı olduğu için adı `Order` olarak kaldı.
+
+## Sonraki Adımlar
+
+- Adapter: PayTR ve Payoneer simülasyonlarını `IPaymentProcessor` arayüzüne bağlamak
+- Observer: Sipariş durumu değişince e-posta, SMS ve push bildirimi göndermek
+- Dört kalıbı tek bir uçtan uca senaryoda birleştirmek
+
+## Yapay Zekâ Kullanımı
+
+Kod iskeletini oluştururken, testleri yazarken ve diyagramları hazırlarken bir yapay
+zekâ asistanından (Claude) destek aldım. Sınıf yapısını ve kalıp seçimlerini öneri
+dokümanıma göre belirledim; kodun her parçasını inceleyip çalıştırdım ve anladım.

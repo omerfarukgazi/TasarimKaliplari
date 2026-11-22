@@ -1,0 +1,48 @@
+classDiagram
+    direction TB
+
+    class OrderComponent {
+        <<Component>>
+        +order_id* str
+        +customer_name* str
+        +description()* str
+        +total_cost()* Money
+        +is_shippable()* bool
+    }
+    class OrderDecorator {
+        <<Decorator>>
+        #_order OrderComponent
+        +description() str
+        +total_cost() Money
+        +is_shippable() bool
+    }
+    class GiftWrapDecorator {
+        <<ConcreteDecorator>>
+        +FEE = 29,90 TL
+        +description() str
+        +total_cost() Money
+    }
+    class InsuranceDecorator {
+        <<ConcreteDecorator>>
+        +RATE_PERCENT = 2
+        +premium() Money
+        +total_cost() Money
+    }
+    class ExpressDeliveryDecorator {
+        <<ConcreteDecorator>>
+        +FEE = 99,90 TL
+        +description() str
+        +total_cost() Money
+    }
+
+    class Order {
+        <<ConcreteComponent>>
+        Physical / Digital / Subscription / PreOrder
+    }
+
+    OrderComponent <|-- OrderDecorator
+    OrderDecorator o--> OrderComponent : sarmalar
+    OrderDecorator <|-- GiftWrapDecorator
+    OrderDecorator <|-- InsuranceDecorator
+    OrderDecorator <|-- ExpressDeliveryDecorator
+    OrderComponent <|-- Order

@@ -1,0 +1,63 @@
+classDiagram
+    direction TB
+
+    class OrderFactory {
+        <<Creator>>
+        +place_order(request) Order
+        #_create_order(order_id, request)* Order
+    }
+    class PhysicalOrderFactory {
+        <<ConcreteCreator>>
+        #_create_order(order_id, request) Order
+    }
+    class DigitalOrderFactory {
+        <<ConcreteCreator>>
+        #_create_order(order_id, request) Order
+    }
+    class SubscriptionOrderFactory {
+        <<ConcreteCreator>>
+        #_create_order(order_id, request) Order
+    }
+
+    class Order {
+        <<Product>>
+        +order_id str
+        +customer_name str
+        +subtotal() Money
+        +description()* str
+        +total_cost()* Money
+    }
+    class PhysicalOrder {
+        <<ConcreteProduct>>
+        +shipping_fee() Money
+    }
+    class DigitalOrder {
+        <<ConcreteProduct>>
+        +license_keys() list
+    }
+    class PreOrderFactory {
+        <<ConcreteCreator>>
+        #_create_order(order_id, request) Order
+    }
+    class PreOrder {
+        <<ConcreteProduct>>
+        +deposit() Money
+        +remaining_balance() Money
+    }
+    class SubscriptionOrder {
+        <<ConcreteProduct>>
+        +months int
+    }
+
+    OrderFactory <|-- PhysicalOrderFactory
+    OrderFactory <|-- DigitalOrderFactory
+    OrderFactory <|-- SubscriptionOrderFactory
+    OrderFactory <|-- PreOrderFactory
+    PhysicalOrderFactory ..> PhysicalOrder : oluşturur
+    DigitalOrderFactory ..> DigitalOrder : oluşturur
+    SubscriptionOrderFactory ..> SubscriptionOrder : oluşturur
+    PreOrderFactory ..> PreOrder : oluşturur
+    PhysicalOrder --|> Order
+    DigitalOrder --|> Order
+    SubscriptionOrder --|> Order
+    PreOrder --|> Order
