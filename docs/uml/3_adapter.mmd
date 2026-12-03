@@ -1,0 +1,40 @@
+classDiagram
+    direction TB
+
+    class IPaymentProcessor {
+        <<Target>>
+        +provider_name* str
+        +pay(order_id, amount: Money)* PaymentResult
+    }
+    class PayTRAdapter {
+        <<Adapter>>
+        -_api PayTRApi
+        +pay(order_id, amount) PaymentResult
+    }
+    class PayoneerAdapter {
+        <<Adapter>>
+        -_api PayoneerApi
+        -_try_per_usd Decimal
+        +to_usd(amount) Decimal
+        +pay(order_id, amount) PaymentResult
+    }
+    class PayTRApi {
+        <<Adaptee>>
+        +odeme_baslat(merchant_oid, payment_amount: int) dict
+    }
+    class PayoneerApi {
+        <<Adaptee>>
+        +create_charge(reference, amount_usd: float) PayoneerCharge
+    }
+    class PaymentResult {
+        +success bool
+        +provider str
+        +message str
+        +transaction_id str
+    }
+
+    IPaymentProcessor <|.. PayTRAdapter
+    IPaymentProcessor <|.. PayoneerAdapter
+    PayTRAdapter o--> PayTRApi : çevirir
+    PayoneerAdapter o--> PayoneerApi : çevirir
+    IPaymentProcessor ..> PaymentResult : döndürür
