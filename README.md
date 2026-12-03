@@ -1,17 +1,17 @@
 # Esnek E-Ticaret Sipariş, Ödeme ve Bildirim Altyapısı Simülasyonu
 
-**Tasarım Kalıpları — İlk Geliştirme Teslimi**
+**Tasarım Kalıpları Dönem Projesi**
 Ömer Faruk Gazi · 20222013222
 
-## Bu teslimde ne var?
+## Durum
 
-Öneri dokümanındaki dört kalıptan ilk ikisi tamamlandı:
+Öneri dokümanındaki dört kalıptan üçü tamamlandı:
 
 | Kalıp | Kategori | Durum |
 |---|---|---|
 | Factory Method | Yaratımsal | ✅ Tamamlandı |
 | Decorator | Yapısal | ✅ Tamamlandı |
-| Adapter | Yapısal | ⏳ Sonraki aşama |
+| Adapter | Yapısal | ✅ Tamamlandı |
 | Observer | Davranışsal | ⏳ Sonraki aşama |
 
 Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile yazıldı.
@@ -29,7 +29,7 @@ python main.py
 
 ## Testler
 
-Testler Python'un kendi `unittest` modülüyle yazılmıştır (34 test).
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (43 test).
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -39,6 +39,7 @@ python -m unittest discover -s tests -t . -v
 |---|---|
 | `tests/test_factory_method.py` | Her fabrikanın doğru siparişi üretmesi, fiyat kuralları, doğrulama, ön sipariş |
 | `tests/test_decorator.py` | Ek hizmet ücretleri, üst üste sarmalama, sıra etkisi, kargosuz siparişe hizmet eklenememesi |
+| `tests/test_adapter.py` | İsteğin dış servis biçimine çevrilmesi, hata/istisnaların ortak sonuca dönüşmesi, kur çevrimi |
 
 ## 1. Factory Method — sipariş türlerinin üretilmesi
 
@@ -98,6 +99,30 @@ Kargoya bağlı bu hizmetler dijital ve abonelik siparişlerine eklenemez; fizik
 
 ![Decorator](docs/uml/2_decorator.png)
 
+## 3. Adapter — farklı ödeme altyapılarının tek arayüze bağlanması
+
+**Problem:** Sistem PayTR ve Payoneer ile ödeme alacak, ama iki servisin metot adları,
+para birimleri ve hata bildirme biçimleri birbirinden ve sistemimizden farklı. Sipariş
+kodu bu farkları bilirse her yeni sağlayıcıda sipariş tarafı da değişmek zorunda kalır.
+
+| Rol | Sınıf |
+|---|---|
+| Target | `IPaymentProcessor` |
+| Adaptee | `PayTRApi`, `PayoneerApi` |
+| Adapter | `PayTRAdapter`, `PayoneerAdapter` |
+
+| | Sistemin beklediği | `PayTRApi` | `PayoneerApi` |
+|---|---|---|---|
+| Metot | `pay(order_id, amount)` | `odeme_baslat(merchant_oid, payment_amount)` | `create_charge(reference, amount_usd)` |
+| Tutar | `Money` (TL) | kuruş, tamsayı | dolar, ondalıklı |
+| Başarısızlık | `PaymentResult(success=False)` | sözlükte `"status": "failed"` | `PayoneerError` istisnası |
+
+Adaptörler dış servisten türemez, onu içinde tutar (nesne adaptörü). `PayTRApi` ve
+`PayoneerApi` gerçek servislere bağlanmaz; arayüz uyumsuzluğunu göstermek için yazılmış
+simülasyonlardır.
+
+![Adapter](docs/uml/3_adapter.png)
+
 ## Tasarım Kararları
 
 - **Para tamsayı kuruş olarak tutuluyor (`Money`).** `float` ile `0.1 + 0.2` tam olarak `0.3` etmiyor.
@@ -110,7 +135,6 @@ Kargoya bağlı bu hizmetler dijital ve abonelik siparişlerine eklenemez; fizik
 
 ## Sonraki Adımlar
 
-- Adapter: PayTR ve Payoneer simülasyonlarını `IPaymentProcessor` arayüzüne bağlamak
 - Observer: Sipariş durumu değişince e-posta, SMS ve push bildirimi göndermek
 - Dört kalıbı tek bir uçtan uca senaryoda birleştirmek
 

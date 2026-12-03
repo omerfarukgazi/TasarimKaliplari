@@ -1,4 +1,4 @@
-"""İlk aşama demosu: Factory Method ve Decorator.
+"""Demo: Factory Method, Decorator ve Adapter.
 
 Çalıştırmak için:  python main.py
 """
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+from decimal import Decimal
 
 from ecommerce.core import Money
 from ecommerce.decorators import ExpressDeliveryDecorator, GiftWrapDecorator, InsuranceDecorator
@@ -17,12 +18,22 @@ from ecommerce.factories import (
     SubscriptionOrderFactory,
 )
 from ecommerce.orders import OrderComponent, OrderItem, OrderRequest, PreOrder
+from ecommerce.payment import IPaymentProcessor, PayoneerAdapter, PayTRAdapter
+from ecommerce.payment.adaptees.payoneer_api import PayoneerApi
+from ecommerce.payment.adaptees.paytr_api import PayTRApi
 
 
 def show(order: OrderComponent) -> None:
     print(f"  {order.order_id} | {order.customer_name}")
     print(f"    {order.description()}")
     print(f"    Toplam: {order.total_cost()}")
+
+
+def charge(processor: IPaymentProcessor, order: OrderComponent) -> None:
+    result = processor.pay(order.order_id, order.total_cost())
+    outcome = "BAŞARILI" if result.success else "BAŞARISIZ"
+    reference = f" | işlem no: {result.transaction_id}" if result.transaction_id else ""
+    print(f"  {result.provider:<9} {outcome:<10} {result.message}{reference}")
 
 
 def main() -> None:
@@ -76,6 +87,22 @@ def main() -> None:
         ExpressDeliveryDecorator(digital)
     except ValueError as error:
         print(f"  Reddedildi -> {error}")
+
+    print("\n--- 3) Adapter: iki uyumsuz ödeme servisi, tek arayüz ---")
+    processors: list[IPaymentProcessor] = [
+        PayTRAdapter(PayTRApi()),
+        PayoneerAdapter(PayoneerApi(), try_per_usd=Decimal("42.50")),
+    ]
+    print(f"Tahsil edilecek tutar: {order.total_cost()}")
+    for processor in processors:
+        charge(processor, order)
+
+    print("\nSağlayıcı limitini aşan 120.000,00 TL'lik bir deneme:")
+    huge = PhysicalOrderFactory().place_order(
+        OrderRequest("Kurumsal Müşteri", [OrderItem("Sunucu", Money.from_lira(120_000))])
+    )
+    for processor in processors:
+        charge(processor, huge)
 
 
 if __name__ == "__main__":
