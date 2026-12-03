@@ -5,8 +5,8 @@ Bu aşamada bulunan paketler:
     orders      Sipariş ailesi   -> Factory Method ürünleri, Decorator bileşenleri
     factories   Sipariş üretimi  -> Factory Method
     decorators  Ek hizmetler     -> Decorator
+    payment     Ödeme altyapıları -> Adapter
 
-Sonraki aşamalarda eklenecek:
-    payment       Ödeme altyapıları  -> Adapter
+Sonraki aşamada eklenecek:
     notification  Durum bildirimleri -> Observer
 """
