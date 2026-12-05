@@ -1,4 +1,4 @@
-"""Demo: Factory Method, Decorator ve Adapter.
+"""Uçtan uca demo: Factory Method, Decorator, Adapter ve Observer.
 
 Çalıştırmak için:  python main.py
 """
@@ -16,6 +16,14 @@ from ecommerce.factories import (
     PhysicalOrderFactory,
     PreOrderFactory,
     SubscriptionOrderFactory,
+)
+from ecommerce.notification import (
+    EmailNotifier,
+    InvalidStatusTransition,
+    OrderStatus,
+    OrderStatusTracker,
+    PushNotifier,
+    SmsNotifier,
 )
 from ecommerce.orders import OrderComponent, OrderItem, OrderRequest, PreOrder
 from ecommerce.payment import IPaymentProcessor, PayoneerAdapter, PayTRAdapter
@@ -103,6 +111,31 @@ def main() -> None:
     )
     for processor in processors:
         charge(processor, huge)
+
+    print("\n--- 4) Observer: durum değişince bildirimler kendiliğinden gider ---")
+    tracker = OrderStatusTracker(order)
+    push = PushNotifier("ayse-iphone")
+    tracker.attach(EmailNotifier("ayse@example.com"))
+    tracker.attach(SmsNotifier("+90 555 000 00 00"))
+    tracker.attach(push)
+
+    print(">> Durum: Sipariş Alındı")
+    tracker.change_status(OrderStatus.RECEIVED)
+
+    print("\n>> Müşteri anlık bildirimleri kapattı (detach)")
+    tracker.detach(push)
+
+    print("\n>> Durum: Kargoya Verildi")
+    tracker.change_status(OrderStatus.SHIPPED)
+
+    print("\n>> Durum: Teslim Edildi")
+    tracker.change_status(OrderStatus.DELIVERED)
+
+    print("\n>> Teslim edilmiş siparişi geri almaya çalışalım")
+    try:
+        tracker.change_status(OrderStatus.SHIPPED)
+    except InvalidStatusTransition as error:
+        print(f"  Reddedildi -> {error}")
 
 
 if __name__ == "__main__":

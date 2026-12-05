@@ -5,14 +5,14 @@
 
 ## Durum
 
-Öneri dokümanındaki dört kalıptan üçü tamamlandı:
+Öneri dokümanındaki dört kalıbın tamamı uygulandı:
 
 | Kalıp | Kategori | Durum |
 |---|---|---|
 | Factory Method | Yaratımsal | ✅ Tamamlandı |
 | Decorator | Yapısal | ✅ Tamamlandı |
 | Adapter | Yapısal | ✅ Tamamlandı |
-| Observer | Davranışsal | ⏳ Sonraki aşama |
+| Observer | Davranışsal | ✅ Tamamlandı |
 
 Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile yazıldı.
 
@@ -23,13 +23,13 @@ Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile y
 3. Proje klasörüne girilir:
 
 ```bash
-cd TasarimKaliplari_OmerFarukGazi
+cd TasarimKaliplari
 python main.py
 ```
 
 ## Testler
 
-Testler Python'un kendi `unittest` modülüyle yazılmıştır (43 test).
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (52 test).
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -40,6 +40,7 @@ python -m unittest discover -s tests -t . -v
 | `tests/test_factory_method.py` | Her fabrikanın doğru siparişi üretmesi, fiyat kuralları, doğrulama, ön sipariş |
 | `tests/test_decorator.py` | Ek hizmet ücretleri, üst üste sarmalama, sıra etkisi, kargosuz siparişe hizmet eklenememesi |
 | `tests/test_adapter.py` | İsteğin dış servis biçimine çevrilmesi, hata/istisnaların ortak sonuca dönüşmesi, kur çevrimi |
+| `tests/test_observer.py` | Bildirimlerin tetiklenmesi, attach/detach, her kanalın kendi kuralı, geçersiz durum geçişleri |
 
 ## 1. Factory Method — sipariş türlerinin üretilmesi
 
@@ -123,11 +124,33 @@ simülasyonlardır.
 
 ![Adapter](docs/uml/3_adapter.png)
 
+## 4. Observer — durum değişince bildirim tetiklenmesi
+
+**Problem:** Sipariş durumu değiştiğinde müşteriye e-posta, SMS ve mobil bildirim
+gitmeli. Durumu değiştiren kod bu kanalları tek tek çağırırsa, her yeni kanal (ör.
+WhatsApp) için sipariş kodu değişir ve kanallar siparişe sıkı bağlanır.
+
+| Rol | Sınıf |
+|---|---|
+| Subject | `OrderSubject` |
+| ConcreteSubject | `OrderStatusTracker` |
+| Observer | `IOrderObserver` |
+| ConcreteObserver | `EmailNotifier`, `SmsNotifier`, `PushNotifier` |
+
+Durum akışı: Sipariş Alındı → Kargoya Verildi → Teslim Edildi. Durum yalnızca ileri ve
+birer adım ilerler; geçersiz geçişte bildirim gitmez. Gözlemciye ihtiyaç duyduğu bilgi
+`OrderStatusEvent` ile gönderilir (push modeli). SMS ücretli olduğu için yalnızca kargo
+ve teslimat aşamalarında gönderilir; her gözlemci olaya kendi kuralıyla tepki verir.
+
+![Observer](docs/uml/4_observer.png)
+
 ## Tasarım Kararları
 
 - **Para tamsayı kuruş olarak tutuluyor (`Money`).** `float` ile `0.1 + 0.2` tam olarak `0.3` etmiyor.
-- **Sipariş durumu `OrderComponent`'ta değil.** Observer aşamasında ayrı bir sınıfta
-  tutulacak; aksi halde her dekoratör durum metotlarını da iletmek zorunda kalırdı.
+- **Sipariş durumu `OrderComponent`'ta değil, `OrderStatusTracker`'da.** Durum ve abonelik
+  metotları sipariş arayüzünde olsaydı her dekoratör bunları da iletmek zorunda kalırdı.
+- **Nesne adaptörü (composition).** Adaptörler dış servisten türemez, onu içinde tutar;
+  servisin kendi metotları sisteme sızmaz.
 - **Sigortada sıra önemli.** Prim sarmaladığı tutarın yüzdesi olduğu için
   `Insurance(GiftWrap(x))` hediye paketini de sigortalar, `GiftWrap(Insurance(x))` sigortalamaz.
 - **Öneri dokümanıyla fark:** Öneride ConcreteComponent rolü `BaseOrder` olarak geçiyordu.
@@ -135,7 +158,6 @@ simülasyonlardır.
 
 ## Sonraki Adımlar
 
-- Observer: Sipariş durumu değişince e-posta, SMS ve push bildirimi göndermek
 - Dört kalıbı tek bir uçtan uca senaryoda birleştirmek
 
 ## Yapay Zekâ Kullanımı
