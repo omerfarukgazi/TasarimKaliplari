@@ -1,0 +1,49 @@
+classDiagram
+    direction TB
+
+    class OrderSubject {
+        <<Subject>>
+        +attach(observer)*
+        +detach(observer)*
+        +notify()*
+    }
+    class OrderStatusTracker {
+        <<ConcreteSubject>>
+        -_order OrderComponent
+        -_status OrderStatus
+        -_observers list
+        +change_status(new_status)
+        +attach(observer)
+        +detach(observer)
+        +notify()
+    }
+    class IOrderObserver {
+        <<Observer>>
+        +update(event: OrderStatusEvent)*
+    }
+    class EmailNotifier {
+        <<ConcreteObserver>>
+        +update(event)
+    }
+    class SmsNotifier {
+        <<ConcreteObserver>>
+        +update(event)
+    }
+    class PushNotifier {
+        <<ConcreteObserver>>
+        +update(event)
+    }
+    class OrderStatusEvent {
+        +order_id str
+        +customer_name str
+        +old_status OrderStatus
+        +new_status OrderStatus
+    }
+
+    OrderSubject <|.. OrderStatusTracker
+    IOrderObserver <|.. EmailNotifier
+    IOrderObserver <|.. SmsNotifier
+    IOrderObserver <|.. PushNotifier
+    OrderStatusTracker o--> IOrderObserver : haber verir
+    OrderStatusTracker ..> OrderStatusEvent : oluşturur
+    IOrderObserver ..> OrderStatusEvent : alır
