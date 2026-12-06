@@ -29,7 +29,7 @@ python main.py
 
 ## Testler
 
-Testler Python'un kendi `unittest` modülüyle yazılmıştır (52 test).
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (53 test).
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -41,6 +41,13 @@ python -m unittest discover -s tests -t . -v
 | `tests/test_decorator.py` | Ek hizmet ücretleri, üst üste sarmalama, sıra etkisi, kargosuz siparişe hizmet eklenememesi |
 | `tests/test_adapter.py` | İsteğin dış servis biçimine çevrilmesi, hata/istisnaların ortak sonuca dönüşmesi, kur çevrimi |
 | `tests/test_observer.py` | Bildirimlerin tetiklenmesi, attach/detach, her kanalın kendi kuralı, geçersiz durum geçişleri |
+| `tests/test_integration.py` | Dört kalıbın tek bir sipariş akışında birlikte çalışması (uçtan uca senaryo) |
+
+Kalıpsız (`if/elif` ile yazılmış) sürümle karşılaştırma için:
+
+```bash
+python docs/kotu_tasarim/if_else_siparis.py
+```
 
 ## 1. Factory Method — sipariş türlerinin üretilmesi
 
@@ -144,6 +151,37 @@ ve teslimat aşamalarında gönderilir; her gözlemci olaya kendi kuralıyla tep
 
 ![Observer](docs/uml/4_observer.png)
 
+## Kalıplar Birbirine Nasıl Bağlanıyor?
+
+```
+OrderFactory ──üretir──> Order ──sarmalanır──> OrderDecorator(lar)
+                                                     │
+                              ┌──────────────────────┴───────────────────┐
+                 total_cost() │                                          │ takip edilir
+                              ▼                                          ▼
+                     IPaymentProcessor                          OrderStatusTracker
+                  (PayTR / Payoneer adaptörü)                 ──bildirir──> IOrderObserver(lar)
+```
+
+Ortak nokta `OrderComponent` arayüzüdür: ödeme ve takip tarafı, siparişin sade mi
+yoksa dekoratörlerle sarmalanmış mı olduğunu bilmez. `main.py` bu akışın tamamını
+sırayla gösterir.
+
+## Problem: Kalıpsız Tasarım
+
+`docs/kotu_tasarim/if_else_siparis.py` aynı işi tek bir fonksiyonda `if/elif`
+zincirleriyle yapar. Yeni bir sipariş türü, ek hizmet, ödeme sağlayıcı ya da bildirim
+kanalı eklemek bu fonksiyonun yeniden açılıp değiştirilmesini gerektirir (dosyada
+`DEĞİŞMELİ` yorumlarıyla işaretli). Kalıplı sürümde aynı eklemeler yalnızca yeni bir
+sınıf yazılarak yapılır:
+
+| Genişleme noktası | Kalıp | Yeni özellik nasıl eklenir? |
+|---|---|---|
+| Sipariş türleri | Factory Method | Yeni `Order` + yeni `OrderFactory` alt sınıfı |
+| Ek hizmetler | Decorator | Yeni `OrderDecorator` alt sınıfı |
+| Ödeme sağlayıcıları | Adapter | Yeni `IPaymentProcessor` adaptörü |
+| Bildirim kanalları | Observer | Yeni `IOrderObserver` sınıfı |
+
 ## Tasarım Kararları
 
 - **Para tamsayı kuruş olarak tutuluyor (`Money`).** `float` ile `0.1 + 0.2` tam olarak `0.3` etmiyor.
@@ -156,9 +194,15 @@ ve teslimat aşamalarında gönderilir; her gözlemci olaya kendi kuralıyla tep
 - **Öneri dokümanıyla fark:** Öneride ConcreteComponent rolü `BaseOrder` olarak geçiyordu.
   Ortak taban sınıf aynı zamanda Factory Method'un Product'ı olduğu için adı `Order` olarak kaldı.
 
-## Sonraki Adımlar
+## SOLID
 
-- Dört kalıbı tek bir uçtan uca senaryoda birleştirmek
+| İlke | Projede nerede? |
+|---|---|
+| Single Responsibility | `Money` yalnızca para, fabrika yalnızca üretim, adaptör yalnızca çeviri, tracker yalnızca durum |
+| Open/Closed | Dört genişleme noktasının hepsinde yeni özellik = yeni sınıf (ör. `PreOrder`) |
+| Liskov Substitution | Her `OrderComponent` (sade ya da sarmalanmış) ödeme ve takipte birbirinin yerine geçer |
+| Interface Segregation | `OrderComponent`, `IPaymentProcessor`, `IOrderObserver` küçük ve tek amaçlıdır |
+| Dependency Inversion | `main.py` ve tracker somut sınıflara değil soyut arayüzlere bağlıdır |
 
 ## Yapay Zekâ Kullanımı
 
