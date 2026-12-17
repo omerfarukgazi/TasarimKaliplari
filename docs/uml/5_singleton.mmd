@@ -1,0 +1,25 @@
+classDiagram
+    direction TB
+    class OrderRepository {
+        <<Singleton>>
+        -_instance$ OrderRepository
+        -_lock$ Lock
+        -_orders dict
+        +new(cls) OrderRepository
+        +instance()$ OrderRepository
+        +save(order)
+        +get(order_id) OrderComponent
+        +remove(order_id)
+        +all() list
+        +count() int
+    }
+    class OrderComponent {
+        <<interface>>
+    }
+    class SaveOrderCommand {
+        +execute()
+        +undo()
+    }
+    OrderRepository o--> OrderComponent : siparişleri tutar
+    SaveOrderCommand ..> OrderRepository : instance()
+    OrderRepository ..> OrderRepository : tek nesneyi döndürür
