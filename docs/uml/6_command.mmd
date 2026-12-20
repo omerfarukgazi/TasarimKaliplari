@@ -1,0 +1,53 @@
+classDiagram
+    direction TB
+    class CommandHistory {
+        <<Invoker>>
+        -_done list
+        -_undone list
+        +run(command)
+        +undo() bool
+        +redo() bool
+        +labels list
+    }
+    class OrderCommand {
+        <<Command>>
+        +label* str
+        +execute()*
+        +undo()*
+    }
+    class AddServiceCommand {
+        <<ConcreteCommand>>
+        +execute()
+        +undo()
+    }
+    class ApplyCouponCommand {
+        <<ConcreteCommand>>
+        +execute()
+        +undo()
+    }
+    class SaveOrderCommand {
+        <<ConcreteCommand>>
+        +execute()
+        +undo()
+    }
+    class OrderSession {
+        <<Receiver>>
+        -_order OrderComponent
+        +order OrderComponent
+        +replace_order(order)
+    }
+    class CouponDecorator {
+        <<ConcreteDecorator>>
+    }
+    class OrderRepository {
+        <<Singleton>>
+    }
+    CommandHistory o--> OrderCommand : çalıştırır / geri alır
+    OrderCommand <|-- AddServiceCommand
+    OrderCommand <|-- ApplyCouponCommand
+    OrderCommand <|-- SaveOrderCommand
+    AddServiceCommand --> OrderSession
+    ApplyCouponCommand --> OrderSession
+    SaveOrderCommand --> OrderSession
+    ApplyCouponCommand ..> CouponDecorator : oluşturur
+    SaveOrderCommand ..> OrderRepository : kaydeder
