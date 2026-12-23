@@ -5,7 +5,7 @@
 
 ## Durum
 
-Öneri dokümanındaki dört kalıbın tamamı uygulandı:
+Öneri dokümanındaki dört kalıbın tamamı uygulandı. Proje Değişikliği 1 ile iki kalıp daha eklendi:
 
 | Kalıp | Kategori | Durum |
 |---|---|---|
@@ -13,6 +13,8 @@
 | Decorator | Yapısal | ✅ Tamamlandı |
 | Adapter | Yapısal | ✅ Tamamlandı |
 | Observer | Davranışsal | ✅ Tamamlandı |
+| Singleton | Yaratımsal | ✅ Proje Değişikliği 1 |
+| Command | Davranışsal | ✅ Proje Değişikliği 1 |
 
 Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile yazıldı.
 
@@ -29,7 +31,7 @@ python main.py
 
 ## Testler
 
-Testler Python'un kendi `unittest` modülüyle yazılmıştır (53 test).
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (75 test). Her `push`'ta GitHub Actions testleri ve `main.py`'yi Python 3.10 ve 3.12 ile otomatik çalıştırır (`.github/workflows/tests.yml`).
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -41,6 +43,8 @@ python -m unittest discover -s tests -t . -v
 | `tests/test_decorator.py` | Ek hizmet ücretleri, üst üste sarmalama, sıra etkisi, kargosuz siparişe hizmet eklenememesi |
 | `tests/test_adapter.py` | İsteğin dış servis biçimine çevrilmesi, hata/istisnaların ortak sonuca dönüşmesi, kur çevrimi |
 | `tests/test_observer.py` | Bildirimlerin tetiklenmesi, attach/detach, her kanalın kendi kuralı, geçersiz durum geçişleri |
+| `tests/test_singleton.py` | Tek nesne garantisi (iş parçacıkları dahil), kayıt, güncelleme, silme |
+| `tests/test_command.py` | Geri alma, yineleme, işlem geçmişi, kupon kuralları, kaydetmenin geri alınması |
 | `tests/test_integration.py` | Dört kalıbın tek bir sipariş akışında birlikte çalışması (uçtan uca senaryo) |
 
 Kalıpsız (`if/elif` ile yazılmış) sürümle karşılaştırma için:
@@ -151,6 +155,49 @@ ve teslimat aşamalarında gönderilir; her gözlemci olaya kendi kuralıyla tep
 
 ![Observer](docs/uml/4_observer.png)
 
+## 5. Singleton — tek sipariş deposu (Proje Değişikliği 1)
+
+**Problem:** Siparişlere ödeme, bildirim ve sipariş işlemleri gibi farklı yerlerden
+ulaşılıyor. Her biri kendi kayıt listesini tutarsa, bir yerde güncellenen sipariş
+başka yerde eski haliyle kalır ve aynı numarada iki farklı kayıt oluşabilir.
+
+| Rol | Sınıf |
+|---|---|
+| Singleton | `OrderRepository` |
+
+- `OrderRepository()` ya da `OrderRepository.instance()` her çağrıldığında **aynı nesne** döner (`__new__` ezildi).
+- İlk oluşturma bir kilit (`threading.Lock`) içinde yapılır; aynı anda gelen iki istek iki ayrı depo oluşturamaz (testte 8 iş parçacığıyla denendi).
+- Dekoratörle sarmalanan sipariş aynı numarayla kaydedilince eski kaydın yerine geçer; depoda her siparişin son hali durur.
+
+![Singleton](docs/uml/5_singleton.png)
+
+## 6. Command — geri alınabilir sipariş işlemleri (Proje Değişikliği 1)
+
+**Problem:** Müşteri ödemeden önce siparişine hizmet ekleyip çıkarıyor, kupon deniyor,
+fikrini değiştiriyor. İşlemler doğrudan çağrılırsa "son işlemi geri al" yapılamaz ve
+yapılan işlemlerin kaydı tutulamaz.
+
+| Rol | Sınıf |
+|---|---|
+| Command | `OrderCommand` |
+| ConcreteCommand | `AddServiceCommand`, `ApplyCouponCommand`, `SaveOrderCommand` |
+| Invoker | `CommandHistory` (çalıştır / geri al / yinele, işlem geçmişi) |
+| Receiver | `OrderSession` (müşterinin üzerinde çalıştığı sipariş), `OrderRepository` |
+
+```python
+history = CommandHistory()
+history.run(AddServiceCommand(session, "Hediye paketi", GiftWrapDecorator))
+history.run(ApplyCouponCommand(session, "YILBASI100", Money.from_lira(100)))
+history.undo()   # kupon geri alındı
+history.redo()   # kupon tekrar uygulandı
+```
+
+- Dekoratörler eski siparişi değiştirmeyip yeni bir sarmal ürettiği için geri almak, bir önceki sipariş nesnesine dönmek kadar basittir.
+- Kupon için yeni bir dekoratör (`CouponDecorator`) eklendi; mevcut dekoratörlere dokunulmadı.
+- `SaveOrderCommand` siparişi Singleton depoya yazar; geri alınınca depo da önceki haline döner.
+
+![Command](docs/uml/6_command.png)
+
 ## Kalıplar Birbirine Nasıl Bağlanıyor?
 
 ```
@@ -181,6 +228,7 @@ sınıf yazılarak yapılır:
 | Ek hizmetler | Decorator | Yeni `OrderDecorator` alt sınıfı |
 | Ödeme sağlayıcıları | Adapter | Yeni `IPaymentProcessor` adaptörü |
 | Bildirim kanalları | Observer | Yeni `IOrderObserver` sınıfı |
+| Sipariş işlemleri | Command | Yeni `OrderCommand` alt sınıfı |
 
 ## Tasarım Kararları
 
@@ -199,7 +247,7 @@ sınıf yazılarak yapılır:
 | İlke | Projede nerede? |
 |---|---|
 | Single Responsibility | `Money` yalnızca para, fabrika yalnızca üretim, adaptör yalnızca çeviri, tracker yalnızca durum |
-| Open/Closed | Dört genişleme noktasının hepsinde yeni özellik = yeni sınıf (ör. `PreOrder`) |
+| Open/Closed | Beş genişleme noktasının hepsinde yeni özellik = yeni sınıf (ör. `PreOrder`) |
 | Liskov Substitution | Her `OrderComponent` (sade ya da sarmalanmış) ödeme ve takipte birbirinin yerine geçer |
 | Interface Segregation | `OrderComponent`, `IPaymentProcessor`, `IOrderObserver` küçük ve tek amaçlıdır |
 | Dependency Inversion | `main.py` ve tracker somut sınıflara değil soyut arayüzlere bağlıdır |

@@ -1,4 +1,4 @@
-"""Uçtan uca demo: Factory Method, Decorator, Adapter ve Observer.
+"""Uçtan uca demo: Factory Method, Decorator, Adapter, Observer, Singleton ve Command.
 
 Çalıştırmak için:  python main.py
 """
@@ -8,6 +8,13 @@ from __future__ import annotations
 import sys
 from decimal import Decimal
 
+from ecommerce.commands import (
+    AddServiceCommand,
+    ApplyCouponCommand,
+    CommandHistory,
+    OrderSession,
+    SaveOrderCommand,
+)
 from ecommerce.core import Money
 from ecommerce.decorators import ExpressDeliveryDecorator, GiftWrapDecorator, InsuranceDecorator
 from ecommerce.factories import (
@@ -29,6 +36,7 @@ from ecommerce.orders import OrderComponent, OrderItem, OrderRequest, PreOrder
 from ecommerce.payment import IPaymentProcessor, PayoneerAdapter, PayTRAdapter
 from ecommerce.payment.adaptees.payoneer_api import PayoneerApi
 from ecommerce.payment.adaptees.paytr_api import PayTRApi
+from ecommerce.repository import OrderRepository
 
 
 def show(order: OrderComponent) -> None:
@@ -136,6 +144,30 @@ def main() -> None:
         tracker.change_status(OrderStatus.SHIPPED)
     except InvalidStatusTransition as error:
         print(f"  Reddedildi -> {error}")
+
+    print("\n--- 5) Command: geri alınabilir sipariş işlemleri ---")
+    session = OrderSession(physical)
+    history = CommandHistory()
+    history.run(AddServiceCommand(session, "Hediye paketi", GiftWrapDecorator))
+    history.run(AddServiceCommand(session, "Ekspres teslimat", ExpressDeliveryDecorator))
+    history.run(ApplyCouponCommand(session, "YILBASI100", Money.from_lira(100)))
+    print("İşlem geçmişi:", " -> ".join(history.labels))
+    show(session.order)
+
+    print("\n>> Müşteri ekspres teslimattan vazgeçti: son iki işlem geri alınıyor (undo)")
+    history.undo()
+    history.undo()
+    history.run(ApplyCouponCommand(session, "YILBASI100", Money.from_lira(100)))
+    print("İşlem geçmişi:", " -> ".join(history.labels))
+    show(session.order)
+
+    print("\n--- 6) Singleton: bütün siparişler tek depoda ---")
+    history.run(SaveOrderCommand(session))
+    OrderRepository.instance().save(digital)
+    print(f"OrderRepository() is OrderRepository.instance() -> {OrderRepository() is OrderRepository.instance()}")
+    print(f"Depodaki sipariş sayısı: {OrderRepository.instance().count()}")
+    for stored in OrderRepository.instance().all():
+        print(f"  {stored.order_id}: {stored.description()} | {stored.total_cost()}")
 
 
 if __name__ == "__main__":
