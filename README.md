@@ -5,7 +5,7 @@
 
 ## Durum
 
-Öneri dokümanındaki dört kalıbın tamamı uygulandı. Proje Değişikliği 1 ile iki kalıp daha eklendi:
+Öneri dokümanındaki dört kalıbın tamamı uygulandı. Proje Değişikliği 1 ile iki kalıp, Proje Değişikliği 2 ile Composite eklendi:
 
 | Kalıp | Kategori | Durum |
 |---|---|---|
@@ -15,6 +15,7 @@
 | Observer | Davranışsal | ✅ Tamamlandı |
 | Singleton | Yaratımsal | ✅ Proje Değişikliği 1 |
 | Command | Davranışsal | ✅ Proje Değişikliği 1 |
+| Composite | Yapısal | ✅ Proje Değişikliği 2 |
 
 Dil: Python 3.10+. Harici kütüphane kullanılmadı; arayüzler `abc.ABC` ile yazıldı.
 
@@ -31,7 +32,7 @@ python main.py
 
 ## Testler
 
-Testler Python'un kendi `unittest` modülüyle yazılmıştır (75 test). Her `push`'ta GitHub Actions testleri ve `main.py`'yi Python 3.10 ve 3.12 ile otomatik çalıştırır (`.github/workflows/tests.yml`).
+Testler Python'un kendi `unittest` modülüyle yazılmıştır (86 test). Her `push`'ta GitHub Actions testleri ve `main.py`'yi Python 3.10 ve 3.12 ile otomatik çalıştırır (`.github/workflows/tests.yml`).
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -45,6 +46,8 @@ python -m unittest discover -s tests -t . -v
 | `tests/test_observer.py` | Bildirimlerin tetiklenmesi, attach/detach, her kanalın kendi kuralı, geçersiz durum geçişleri |
 | `tests/test_singleton.py` | Tek nesne garantisi (iş parçacıkları dahil), kayıt, güncelleme, silme |
 | `tests/test_command.py` | Geri alma, yineleme, işlem geçmişi, kupon kuralları, kaydetmenin geri alınması |
+| `tests/test_composite.py` | Paket fiyatı, iç içe paket indirimleri, döngü engeli, ağaç görünümü |
+| `tests/test_composite_order.py` | Paketin siparişe tek satır olarak girmesi |
 | `tests/test_integration.py` | Dört kalıbın tek bir sipariş akışında birlikte çalışması (uçtan uca senaryo) |
 
 Kalıpsız (`if/elif` ile yazılmış) sürümle karşılaştırma için:
@@ -198,6 +201,30 @@ history.redo()   # kupon tekrar uygulandı
 
 ![Command](docs/uml/6_command.png)
 
+## 7. Composite — iç içe ürün paketleri (Proje Değişikliği 2)
+
+**Problem:** Mağaza "Oyuncu Seti" (klavye + mouse) gibi paketler, hatta paket içinde
+paket ("Yayıncı Paketi" = Oyuncu Seti + mikrofon) satmak istiyor. Sepet ve fiyat kodu
+tek ürünle paketi ayrı ayrı ele alırsa her yerde `if isinstance(..., Paket)` kontrolü
+ve iç içe döngüler gerekir.
+
+| Rol | Sınıf |
+|---|---|
+| Component | `ProductComponent` |
+| Leaf | `Product` |
+| Composite | `ProductBundle` |
+
+```python
+gamer_set = ProductBundle("Oyuncu Seti", discount_percent=10).add(keyboard).add(mouse)
+streamer = ProductBundle("Yayıncı Paketi", discount_percent=15).add(gamer_set).add(mic)
+streamer.price()       # her paket kendi indirimini kendi toplamına uygular (özyinelemeli)
+```
+
+- Paket, siparişe tek bir `OrderItem` satırı olarak girer; `Order` ve fabrikalar değişmedi.
+- Bir paket kendi içine (doğrudan ya da dolaylı) eklenemez; döngü oluşmasın diye `add()` kontrol eder.
+
+![Composite](docs/uml/7_composite.png)
+
 ## Kalıplar Birbirine Nasıl Bağlanıyor?
 
 ```
@@ -229,6 +256,7 @@ sınıf yazılarak yapılır:
 | Ödeme sağlayıcıları | Adapter | Yeni `IPaymentProcessor` adaptörü |
 | Bildirim kanalları | Observer | Yeni `IOrderObserver` sınıfı |
 | Sipariş işlemleri | Command | Yeni `OrderCommand` alt sınıfı |
+| Ürün paketleri | Composite | Kod değişmez; yeni paket = `ProductBundle().add(...)` |
 
 ## Tasarım Kararları
 
@@ -247,7 +275,7 @@ sınıf yazılarak yapılır:
 | İlke | Projede nerede? |
 |---|---|
 | Single Responsibility | `Money` yalnızca para, fabrika yalnızca üretim, adaptör yalnızca çeviri, tracker yalnızca durum |
-| Open/Closed | Beş genişleme noktasının hepsinde yeni özellik = yeni sınıf (ör. `PreOrder`) |
+| Open/Closed | Altı genişleme noktasının hepsinde yeni özellik = yeni sınıf (ör. `PreOrder`) |
 | Liskov Substitution | Her `OrderComponent` (sade ya da sarmalanmış) ödeme ve takipte birbirinin yerine geçer |
 | Interface Segregation | `OrderComponent`, `IPaymentProcessor`, `IOrderObserver` küçük ve tek amaçlıdır |
 | Dependency Inversion | `main.py` ve tracker somut sınıflara değil soyut arayüzlere bağlıdır |
