@@ -1,0 +1,35 @@
+classDiagram
+    direction TB
+    class ProductComponent {
+        <<abstract>>
+        +name str
+        +price() Money
+        +item_count() int
+        +lines(depth) list
+        +to_order_item(quantity) OrderItem
+    }
+    class Product {
+        <<Leaf>>
+        -_unit_price Money
+        +price() Money
+        +item_count() int
+    }
+    class ProductBundle {
+        <<Composite>>
+        -_children list
+        -_discount_percent int
+        +add(component) ProductBundle
+        +remove(component)
+        +list_price() Money
+        +price() Money
+        +item_count() int
+    }
+    class OrderItem {
+        +product_name str
+        +unit_price Money
+        +quantity int
+    }
+    ProductComponent <|-- Product
+    ProductComponent <|-- ProductBundle
+    ProductBundle o--> ProductComponent : 0..* çocuk (ürün veya paket)
+    ProductComponent ..> OrderItem : to_order_item()
